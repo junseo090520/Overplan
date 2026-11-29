@@ -6,7 +6,7 @@ CREATE TABLE schools (
   office_code VARCHAR(10)  NOT NULL,              -- 교육청 코드
   school_code VARCHAR(20)  NOT NULL,              -- 학교 코드
   name        VARCHAR(100) NOT NULL,              -- 학교 이름
-  UNIQUE KEY uq_schools_code (office_code, school_code)
+  UNIQUE KEY uq_schools_code (school_code)
 );
 
 -- 사용자
@@ -30,9 +30,7 @@ CREATE TABLE calendar_events (
   description TEXT         NULL,
   start_at    DATETIME     NOT NULL,
   end_at      DATETIME     NULL,
-  is_done     TINYINT(1)   NOT NULL DEFAULT 0,
-  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  is_done     BOOLEAN   NOT NULL DEFAULT FALSE,
   CONSTRAINT fk_events_user FOREIGN KEY (user_id)
     REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_events_user_start (user_id, start_at)

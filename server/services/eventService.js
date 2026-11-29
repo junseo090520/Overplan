@@ -7,22 +7,26 @@ class EventError extends Error {
     }
 }
 
-// 화면의 일정 종류 → DB의 event_type / assessment_type
+// 화면의 일정 종류 → DB의 category
 const TYPE_TO_DB = {
-    exam: { eventType: "ACADEMIC", assessmentType: "EXAM" },
-    assessment: { eventType: "ACADEMIC", assessmentType: "PERFORMANCE" },
-    assignment: { eventType: "ACADEMIC", assessmentType: "ASSIGNMENT" },
-    school: { eventType: "SCHOOL", assessmentType: null },
-    other: { eventType: "PERSONAL", assessmentType: null }
+    exam: "EXAM",
+    school: "SCHOOL",
+    assessment: "PERFORMANCE",
+    assignment: "PERSONAL",
+    other: "OTHER"
 };
 
-// DB 값 → 화면의 일정 종류
-function toClientType(eventType, assessmentType) {
-    if (eventType === "SCHOOL") return "school";
-    if (eventType === "PERSONAL") return "other";
-    if (assessmentType === "EXAM") return "exam";
-    if (assessmentType === "PERFORMANCE") return "assessment";
-    return "assignment"; // ASSIGNMENT 등은 '개인 과제'로 표시
+// DB의 category → 화면의 일정 종류
+const DB_TO_TYPE = {
+    EXAM: "exam",
+    SCHOOL: "school",
+    PERFORMANCE: "assessment",
+    PERSONAL: "assignment",
+    OTHER: "other"
+};
+
+function toClientType(category) {
+    return DB_TO_TYPE[category] || "other";
 }
 
 const DATE_RULE = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,9 +36,8 @@ const UPCOMING_LIMIT = 10;
 const ALL_EVENTS_LIMIT = 500;
 const MAX_DESCRIPTION_LENGTH = 500;
 
-// 일정 조회에 공통으로 쓰는 컬럼 (날짜/시간은 문자열로 바로 만들어서 시간대 문제를 피함)
 const SELECT_COLUMNS = `
-    id, title, event_type, assessment_type, description, is_done,
+    id, title, category, description, is_done,
     DATE_FORMAT(start_at, '%Y-%m-%d') AS date,
     DATE_FORMAT(start_at, '%H:%i') AS time,
     DATE_FORMAT(end_at, '%H:%i') AS end_time`;
@@ -43,7 +46,7 @@ function toClientEvent(row) {
     return {
         id: row.id,
         title: row.title,
-        type: toClientType(row.event_type, row.assessment_type),
+        type: toClientType(row.category),
         date: row.date,
         time: row.time,
         endTime: row.end_time || null,
@@ -214,13 +217,12 @@ async function createEvent(userId, input) {
 
     const [result] = await pool.query(
         `INSERT INTO calendar_events
-                (user_id, title, event_type, assessment_type, description, start_at, end_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                (user_id, title, category, description, start_at, end_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
         [
             userId,
             event.title,
-            event.mapped.eventType,
-            event.mapped.assessmentType,
+            event.mapped,                // 이제 "EXAM" 같은 문자열
             event.description || null,
             event.startAt,
             event.endAt
@@ -254,13 +256,11 @@ async function updateEvent(userId, id, input) {
 
     await pool.query(
         `UPDATE calendar_events
-            SET title = ?, event_type = ?, assessment_type = ?,
-                description = ?, start_at = ?, end_at = ?
-          WHERE id = ? AND user_id = ?`,
+            SET title = ?, category = ?, description = ?, start_at = ?, end_at = ?
+        WHERE id = ? AND user_id = ?`,
         [
             event.title,
-            event.mapped.eventType,
-            event.mapped.assessmentType,
+            event.mapped,
             event.description || null,
             event.startAt,
             event.endAt,

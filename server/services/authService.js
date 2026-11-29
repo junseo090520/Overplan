@@ -29,6 +29,25 @@ function validateSchool({ officeCode, schoolCode, schoolName }) {
   }
 }
 
+// schools 테이블에 학교를 저장하고 schools.id를 돌려줌
+// 이미 있는 학교면 이름만 최신으로 갱신하고 기존 id를 돌려줌
+async function upsertSchool({ officeCode, schoolCode, schoolName }) {
+  const [result] = await pool.query(
+    `INSERT INTO schools (office_code, school_code, name)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE name = VALUES(name), id = LAST_INSERT_ID(id)`,
+    [officeCode, schoolCode, schoolName]
+  );
+  return result.insertId;
+}
+
+// users + schools 를 합쳐서 가져오는 공통 쿼리 (학교 미선택이면 학교 값은 NULL)
+const USER_WITH_SCHOOL = `
+  SELECT u.id, u.name, u.password,
+         s.office_code, s.school_code, s.name AS school_name
+    FROM users u
+    LEFT JOIN schools s ON s.id = u.school_id`;
+
 // 토큰에 학교 정보를 같이 담아두면 매 요청마다 DB를 조회하지 않아도 됨
 function createToken(user) {
   return jwt.sign(
@@ -54,10 +73,12 @@ async function signup({ name, password, officeCode, schoolCode, schoolName }) {
   validateSchool({ officeCode, schoolCode, schoolName });
 
   const hash = await bcrypt.hash(password, 12);
+  const schoolId = await upsertSchool({ officeCode, schoolCode, schoolName });
+
   try {
     await pool.query(
-      "INSERT INTO users (name, password, office_code, school_code, school_name) VALUES (?, ?, ?, ?, ?)",
-      [name, hash, officeCode, schoolCode, schoolName]
+      "INSERT INTO users (name, password, school_id) VALUES (?, ?, ?)",
+      [name, hash, schoolId]
     );
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
@@ -73,10 +94,7 @@ async function login({ name, password }) {
 
   if (typeof name !== "string" || typeof password !== "string") throw invalid();
 
-  const [rows] = await pool.query(
-    "SELECT id, name, password, office_code, school_code, school_name FROM users WHERE name = ?",
-    [name]
-  );
+  const [rows] = await pool.query(`${USER_WITH_SCHOOL} WHERE u.name = ?`, [name]);
   const user = rows[0];
   if (!user) throw invalid();
 
@@ -86,30 +104,28 @@ async function login({ name, password }) {
   return { token: createToken(user), name: user.name, schoolName: user.school_name };
 }
 
-// 학교 수정: DB를 바꾸고, 토큰에 담긴 학교 정보도 새로 발급
+// 학교 수정: users.school_id를 바꾸고, 토큰에 담긴 학교 정보도 새로 발급
 async function changeSchool(userId, school) {
   validateSchool(school || {});
 
-  const { officeCode, schoolCode, schoolName } = school;
+  const schoolId = await upsertSchool(school);
 
-  await pool.query(
-    "UPDATE users SET office_code = ?, school_code = ?, school_name = ? WHERE id = ?",
-    [officeCode, schoolCode, schoolName, userId]
+  const [result] = await pool.query(
+    "UPDATE users SET school_id = ? WHERE id = ?",
+    [schoolId, userId]
   );
-
-  const [rows] = await pool.query(
-    "SELECT id, name, office_code, school_code, school_name FROM users WHERE id = ?",
-    [userId]
-  );
-  const user = rows[0];
-  if (!user) {
+  if (result.affectedRows === 0) {
     throw new AuthError(404, "사용자를 찾을 수 없습니다.");
   }
+
+  const [rows] = await pool.query(`${USER_WITH_SCHOOL} WHERE u.id = ?`, [userId]);
+  const user = rows[0];
 
   return { token: createToken(user), schoolName: user.school_name };
 }
 
-// 회원 탈퇴: 비밀번호를 다시 확인한 뒤, 내 데이터와 계정을 모두 삭제
+// 회원 탈퇴: 비밀번호를 다시 확인한 뒤 계정 삭제
+// calendar_events는 외래키 ON DELETE CASCADE 로 함께 삭제됨
 async function withdraw(userId, password) {
   if (typeof password !== "string" || password.length === 0) {
     throw new AuthError(400, "비밀번호를 입력해주세요.");
@@ -126,24 +142,7 @@ async function withdraw(userId, password) {
     throw new AuthError(403, "비밀번호가 올바르지 않습니다.");
   }
 
-  // 외래키 설정(ON DELETE)과 상관없이 동작하도록, 참조하는 테이블부터 순서대로 삭제
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    await connection.query("DELETE FROM study_tasks WHERE user_id = ?", [userId]);
-    await connection.query("DELETE FROM daily_study_capacity WHERE user_id = ?", [userId]);
-    await connection.query("DELETE FROM calendar_events WHERE user_id = ?", [userId]);
-    await connection.query("DELETE FROM subjects WHERE user_id = ?", [userId]);
-    await connection.query("DELETE FROM users WHERE id = ?", [userId]);
-
-    await connection.commit();
-  } catch (err) {
-    await connection.rollback();
-    throw err;
-  } finally {
-    connection.release();
-  }
+  await pool.query("DELETE FROM users WHERE id = ?", [userId]);
 }
 
 module.exports = { signup, login, changeSchool, withdraw, AuthError };

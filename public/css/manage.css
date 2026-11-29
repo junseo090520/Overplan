@@ -378,7 +378,7 @@
     gap: 8px;
 }
 
-.secondary-button {
+.secondary-button, .primary-button {
     height: 40px;
     padding: 0 16px;
     border: 1px solid #b8d0fb;
@@ -389,9 +389,10 @@
     font-weight: 600;
 }
 
-.edit-dialog{
-    height: 40px;
-    padding: 0 20px;
+.edit-dialog {
+    height: auto;
+    max-height: calc(60%);
+    padding: 0;
 }
 
 .edit-dialog .primary-button:disabled {

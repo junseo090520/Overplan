@@ -1,9 +1,9 @@
 const authService = require("../services/authService");
 
 const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  httpOnly: true, //접근하지 못하게 막음
+  secure: process.env.NODE_ENV === "production", //실행 환경 확인
+  sameSite: "lax", //다른 사이트에서 요청에 쿠키 전송 막음
   maxAge: 60 * 60 * 1000, // 1시간 (토큰 만료와 동일)
 };
 

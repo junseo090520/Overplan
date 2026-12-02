@@ -10,6 +10,8 @@ const editDialog = document.getElementById("edit-dialog");
 const editForm = document.getElementById("edit-form");
 const editTitle = document.getElementById("edit-title");
 const editType = document.getElementById("edit-type");
+const editSubjectField = document.getElementById("edit-subject-field");
+const editSubject = document.getElementById("edit-subject");
 const editDate = document.getElementById("edit-date");
 const editTime = document.getElementById("edit-time");
 const editEndTime = document.getElementById("edit-end-time");
@@ -44,6 +46,32 @@ let currentFilter = "all";
 
 // 지금 수정 팝업에서 편집 중인 일정
 let editingEvent = null;
+
+// 과목 선택은 시험/수행평가일 때만 보여줌
+function updateSubjectField() {
+    const needsSubject = editType.value === "exam" || editType.value === "assessment";
+
+    editSubjectField.style.display = needsSubject ? "" : "none";
+}
+
+editType.addEventListener("change", updateSubjectField);
+
+async function loadSubjects() {
+    try {
+        const data = await request("/api/events/subjects");
+
+        data.subjects.forEach(subject => {
+            const option = document.createElement("option");
+
+            option.value = subject.id;
+            option.textContent = subject.name;
+            editSubject.appendChild(option);
+        });
+
+    } catch (error) {
+        console.error("과목 조회 오류:", error);
+    }
+}
 
 /* =========================
    공통 함수
@@ -186,6 +214,7 @@ function createItem(event) {
     title.title = event.title;
 
     item.querySelector(".manage-time").textContent = formatTimeRange(event);
+    item.querySelector(".type-chip").textContent = event.subject ? `${eventType.name} · ${event.subject}` : eventType.name;
 
     // 세부내용이 있으면 제목 아래에 표시
     if (event.content) {
@@ -329,6 +358,8 @@ function openEditDialog(event) {
 
     editTitle.value = event.title;
     editType.value = event.type;
+    editSubject.value = event.subjectId || "";
+    updateSubjectField();
     editDate.value = event.date;
     editTime.value = event.time;
     editEndTime.value = event.endTime || "";
@@ -337,7 +368,7 @@ function openEditDialog(event) {
     showEditMessage("");
     editSaveButton.disabled = false;
 
-    editDialog.showModal();
+    editDialog.showModal();//수정 다이얼로그 열기
     editTitle.focus();
 }
 
@@ -358,7 +389,7 @@ editDialog.addEventListener("click", (e) => {
 editForm.addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    if (!editingEvent) {
+    if (!editingEvent) { // 수정 중인 일정이 있으면 종료
         return;
     }
 
@@ -368,6 +399,10 @@ editForm.addEventListener("submit", async (e) => {
     const time = editTime.value;
     const endTime = editEndTime.value;
     const description = editDescription.value.trim();
+    const subjectId =
+    (type === "exam" || type === "assessment") && editSubject.value
+        ? Number(editSubject.value)
+        : null;
 
     if (!title) {
         showEditMessage("일정 이름을 입력해주세요.");
@@ -409,6 +444,7 @@ editForm.addEventListener("submit", async (e) => {
             body: JSON.stringify({
                 title,
                 type,
+                subjectId,
                 description,
                 date,
                 time,
@@ -458,4 +494,5 @@ filterButtons.forEach(button => {
    초기 실행
 ========================= */
 
+loadSubjects();
 loadEvents();

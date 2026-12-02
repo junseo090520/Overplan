@@ -36,6 +36,9 @@ async function upsertSchool({ officeCode, schoolCode, schoolName }) {
     `INSERT INTO schools (office_code, school_code, name)
      VALUES (?, ?, ?)
      ON DUPLICATE KEY UPDATE name = VALUES(name), id = LAST_INSERT_ID(id)`,
+     //ON DUPLICATE KEY UPDATE 중복 키가 발생하면 새 행을 추가하는 대신 기존 행을 수정함.
+     //기존 학교의 이름을 전달받은 최신 학교 이름으로 변경함.
+     //기존 학교의 ID를 반환 결과의 insertId에 담도록 설정함.
     [officeCode, schoolCode, schoolName]
   );
   return result.insertId;
@@ -98,7 +101,7 @@ async function login({ name, password }) {
   const user = rows[0];
   if (!user) throw invalid();
 
-  const ok = await bcrypt.compare(password, user.password);
+  const ok = await bcrypt.compare(password, user.password); //입력한 비밀번호와 db 해시값과 비교
   if (!ok) throw invalid();
 
   return { token: createToken(user), name: user.name, schoolName: user.school_name };
@@ -114,7 +117,7 @@ async function changeSchool(userId, school) {
     "UPDATE users SET school_id = ? WHERE id = ?",
     [schoolId, userId]
   );
-  if (result.affectedRows === 0) {
+  if (result.affectedRows === 0) { // 쿼리에 영향을 받은
     throw new AuthError(404, "사용자를 찾을 수 없습니다.");
   }
 
@@ -145,4 +148,4 @@ async function withdraw(userId, password) {
   await pool.query("DELETE FROM users WHERE id = ?", [userId]);
 }
 
-module.exports = { signup, login, changeSchool, withdraw, AuthError };
+module.exports = { signup, login, changeSchool, withdraw, AuthError }; // 함수 내보내기 다른 파일에서도 쓸 ㅜㅅ 있도록

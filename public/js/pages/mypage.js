@@ -8,6 +8,9 @@ import { searchSchools } from "../api/school.js";
 const profileName = document.getElementById("profile-name");
 const profileSchool = document.getElementById("profile-school");
 const profileMessage = document.getElementById("profile-message");
+const statsTotal = document.getElementById("stats-total");
+const statsDone = document.getElementById("stats-done");
+const statsPercent = document.getElementById("stats-percent");
 const logoutButton = document.getElementById("logout-button");
 
 const schoolEditButton = document.getElementById("school-edit-button");
@@ -62,6 +65,41 @@ async function loadProfile() {
 
     } catch (error) {
         handleError(error, profileMessage);
+    }
+}
+/* =========================
+   내 일정 현황
+========================= */
+
+async function loadStats() {
+    // 화면에 통계 카드가 없으면 건너뜀
+    if (!statsTotal || !statsDone || !statsPercent) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/events/stats");
+
+        if (response.status === 401) {
+            redirectToLogin();
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "일정 현황을 불러오지 못했습니다.");
+        }
+
+        const { total, done } = data.stats;
+        const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+        statsTotal.textContent = total;
+        statsDone.textContent = done;
+        statsPercent.textContent = `${percent}%`;
+
+    } catch (error) {
+        console.error("일정 현황 조회 오류:", error);
     }
 }
 
@@ -139,7 +177,7 @@ function renderSchoolResults(schools) {
 
         const sub = document.createElement("span");
         sub.textContent = [school.officeName, school.kind, school.address]
-            .filter(Boolean)
+            .filter(Boolean) // null, undefined
             .join(" · ");
 
         button.append(title, sub);
@@ -274,3 +312,4 @@ withdrawForm.addEventListener("submit", async (e) => {
 ========================= */
 
 loadProfile();
+loadStats();

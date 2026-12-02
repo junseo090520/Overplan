@@ -23,7 +23,7 @@ let currentYear = today.getFullYear();
 let currentMonth = today.getMonth();
 let selectedDate = new Date(today);
 
-const TIME_RULE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_RULE = /^([01]\d|2[0-3]):[0-5]\d$/;//[01] : 0~1, \d : 0~9
 const MAX_DESCRIPTION_LENGTH = 500;
 
 const eventTypes = {
@@ -75,12 +75,12 @@ function getDateKey(date) {
 }
 
 // 로그인이 풀렸거나 안 된 경우 로그인 페이지로 이동
-function redirectToLogin() {
+function redirectToLogin() { 
     window.location.href = "/login.html";
 }
 
 // DB에 저장된 내 일정인지 (NEIS 학사일정은 id가 문자열이라 구분됨)
-function isMyEvent(event) {
+function isMyEvent(event) { //NEIS에서 가져온 데이터는 삭제하면 안 되기에 확인용
     return typeof event.id === "number";
 }
 
@@ -96,7 +96,7 @@ function formatDate(date) {
     return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
-function formatTimeRange(event) {
+function formatTimeRange(event) {// end 시간에 유무로 날짜 표현 형식 바꾸기
     return event.endTime ? `${event.time} ~ ${event.endTime}` : event.time;
 }
 
@@ -104,16 +104,16 @@ function getEventsByDate(date) {
     const dateKey = getDateKey(date);
 
     return [...events, ...schoolEvents]
-        .filter(event => event.date === dateKey)
-        .sort((a, b) => a.time.localeCompare(b.time));
+        .filter(event => event.date === dateKey)//선택한 날짜 맞는지
+        .sort((a, b) => a.time.localeCompare(b.time));//문자열 비교하여 정렬하는
 }
 
 // 달력 화면에 보이는 첫날 ~ 마지막날 (앞뒤 달의 날짜 포함)
 function getVisibleRange() {
     const firstDay = new Date(currentYear, currentMonth, 1);
-    const lastDay = new Date(currentYear, currentMonth + 1, 0);
+    const lastDay = new Date(currentYear, currentMonth + 1, 0);//0일은 그 달 마지막 날
 
-    const startDay = firstDay.getDay();
+    const startDay = firstDay.getDay();//첫요일 가져오기
     const totalDays = Math.ceil((startDay + lastDay.getDate()) / 7) * 7;
 
     const from = new Date(currentYear, currentMonth, 1 - startDay);
@@ -140,7 +140,7 @@ function moveSelectedDateToCurrentMonth() {
 function renderCalendar() {
     monthTitle.textContent = `${currentYear}년 ${currentMonth + 1}월`;
 
-    calendarGrid.innerHTML = "";
+    calendarGrid.innerHTML = ""; //달력 초기화
 
     const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -189,11 +189,9 @@ function renderCalendar() {
 
         const dayNumber = document.createElement("span");
         dayNumber.textContent = date.getDate();
-
         dayElement.appendChild(dayNumber);
 
         const dailyEvents = getEventsByDate(date);
-
         dailyEvents.forEach(event => {
             const eventElement = document.createElement("small");
 
@@ -207,7 +205,6 @@ function renderCalendar() {
             }
 
             eventElement.textContent = event.title;
-
             dayElement.appendChild(eventElement);
         });
 
@@ -226,7 +223,7 @@ function renderCalendar() {
             renderSelectedDate();
 
             if (monthChanged) {
-                loadCalendarData();
+                loadCalendarData();// 달력을 먼저 바꾸고 실행
             }
         });
 
@@ -258,7 +255,7 @@ function renderProgress() {
 
     progressPercent.textContent = `${percent}%`;
     progressBar.style.width = `${percent}%`;
-    progressCard.classList.toggle("complete", total > 0 && doneCount === total);
+    progressCard.classList.toggle("complete", total > 0 && doneCount === total);// 모든 일정 완료시 색 바꾸기
 
     progressInfo.textContent = total === 0
         ? `${label}에는 등록된 일정이 없습니다.`
@@ -324,6 +321,7 @@ function renderSelectedDate() {
 
         item.querySelector(".detail-time").textContent = formatTimeRange(event);
         item.querySelector("h3").textContent = event.title;
+        item.querySelector(".detail-content p").textContent = event.subject ? `${eventType.name} · ${event.subject}` : eventType.name;
 
         // 내가 입력한 세부내용이 있으면 표시
         if (mine && event.content) {
@@ -359,7 +357,7 @@ function renderUpcoming() {
 
     upcomingCard
         .querySelectorAll(".upcoming-item, .upcoming-empty")
-        .forEach(element => element.remove());
+        .forEach(element => element.remove()); //기존에 표시된 일정 삭제
 
     if (upcomingEvents.length === 0) {
         const empty = document.createElement("p");
@@ -574,6 +572,33 @@ async function toggleDone(event, checked) {
 /* =========================
    일정 추가
 ========================= */
+// 과목 선택: 번호를 입력하면 그 과목, 비워두면 과목 없이 저장, 취소하면 undefined
+async function askSubject() {
+    try {
+        const response = await fetch("/api/events/subjects");
+        const data = await response.json();
+
+        if (!response.ok || !data.success || data.subjects.length === 0) {
+            return null;
+        }
+
+        const list = data.subjects
+            .map((subject, index) => `${index + 1}. ${subject.name}`)
+            .join("\n");
+
+        const input = prompt(`과목을 선택하세요. (없으면 비워두세요)\n${list}`, "");
+
+        if (input === null) return undefined;
+        if (input.trim() === "") return null;
+
+        const chosen = data.subjects[Number(input) - 1];
+        return chosen ? chosen.id : null;
+
+    } catch (error) {
+        console.error("과목 조회 오류:", error);
+        return null;
+    }
+}
 
 async function addSchedule() {
     const title = prompt("일정 이름을 입력하세요.");
@@ -604,6 +629,16 @@ async function addSchedule() {
     if (!type) {
         alert("올바른 일정 종류를 입력하세요.");
         return;
+    }
+
+    let subjectId = null;
+
+    if (type === "exam" || type === "assessment") {
+        subjectId = await askSubject();
+
+        if (subjectId === undefined) {
+            return; // 취소를 누르면 추가하지 않고 끝냄
+        }
     }
 
     const descriptionInput = prompt(
@@ -664,6 +699,7 @@ async function addSchedule() {
             body: JSON.stringify({
                 title: title.trim(),
                 type: type,
+                subjectId: subjectId,
                 description: description,
                 date: getDateKey(selectedDate),
                 time: timeInput,

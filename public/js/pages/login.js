@@ -13,7 +13,7 @@ function showMessage(text, type = "error") {
 }
 
 form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+    e.preventDefault(); //폼 제출 시 발생하는 기본 동작을 막음
 
     const name = form.name.value.trim();
     const password = form.password.value;

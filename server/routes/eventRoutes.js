@@ -10,6 +10,8 @@ router.use(requireAuth);
 router.get("/", eventController.getEvents);
 router.get("/all", eventController.getAllEvents);
 router.get("/upcoming", eventController.getUpcoming);
+router.get("/subjects", eventController.getSubjects);
+router.get("/stats", eventController.getStats);
 router.post("/", eventController.createEvent);
 router.patch("/:id", eventController.updateEvent);
 router.patch("/:id/done", eventController.setDone);

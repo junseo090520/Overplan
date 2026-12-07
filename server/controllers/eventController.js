@@ -42,6 +42,26 @@ exports.getUpcoming = async (req, res) => {
     }
 };
 
+// GET /api/events/subjects  (일정 추가할 때 과목 선택용)
+exports.getSubjects = async (req, res) => {
+    try {
+        const subjects = await eventService.listSubjects();
+        res.json({ success: true, subjects });
+    } catch (err) {
+        handleError(res, err);
+    }
+};
+
+// GET /api/events/stats  (마이페이지: 내 일정 현황)
+exports.getStats = async (req, res) => {
+    try {
+        const stats = await eventService.getStats(req.user.id);
+        res.json({ success: true, stats });
+    } catch (err) {
+        handleError(res, err);
+    }
+};
+
 // POST /api/events
 exports.createEvent = async (req, res) => {
     try {
@@ -81,3 +101,4 @@ exports.deleteEvent = async (req, res) => {
         handleError(res, err);
     }
 };
+
